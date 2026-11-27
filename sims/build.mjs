@@ -33,8 +33,20 @@ const font = (weight) => {
   return `@font-face{font-family:'JetBrains Mono';font-weight:${weight};font-style:normal;font-display:block;src:url(data:font/woff2;base64,${b64}) format('woff2');}`;
 };
 const inter = fs.readFileSync(path.join(DEPS, '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')).toString('base64');
+// Vietnamese subsets (diacritics), loaded only for the glyphs that need them.
+const VI_RANGE = 'U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB';
+const viFont = (weight) => {
+  const file = path.join(DEPS, `@fontsource/jetbrains-mono/files/jetbrains-mono-vietnamese-${weight}-normal.woff2`);
+  if (!fs.existsSync(file)) return '';
+  return `@font-face{font-family:'JetBrains Mono';font-weight:${weight};font-style:normal;font-display:block;src:url(data:font/woff2;base64,${fs.readFileSync(file).toString('base64')}) format('woff2');unicode-range:${VI_RANGE};}`;
+};
+const interVi = path.join(DEPS, '@fontsource-variable/inter/files/inter-vietnamese-wght-normal.woff2');
 const FONTS = [400, 600, 700].map(font).join('\n') +
-  `\n@font-face{font-family:'Inter';font-weight:100 900;font-style:normal;font-display:block;src:url(data:font/woff2;base64,${inter}) format('woff2');}`;
+  `\n@font-face{font-family:'Inter';font-weight:100 900;font-style:normal;font-display:block;src:url(data:font/woff2;base64,${inter}) format('woff2');}` +
+  '\n' + [400, 600, 700].map(viFont).join('\n') +
+  (fs.existsSync(interVi)
+    ? `\n@font-face{font-family:'Inter';font-weight:100 900;font-style:normal;font-display:block;src:url(data:font/woff2;base64,${fs.readFileSync(interVi).toString('base64')}) format('woff2');unicode-range:${VI_RANGE};}`
+    : '');
 const KIT_CSS = fs.readFileSync(path.join(HERE, 'kit/style.css'), 'utf8');
 
 const names = process.argv.slice(2).length
