@@ -2,8 +2,9 @@
 // bezel turned a detent at a time by buttons or [ ], orbit by drag and zoom on the wheel. Left alone it plays SCRIPT as
 // an auto tour with a cursor; any click, drag, wheel or key hands control over, 25 s of quiet hands it back.
 import {warmUp} from '../kit/warm.js';
-import {bpmAt, ppg, pulse, beatPhase, socAt, STEP} from './kin.js';
+import {STEP} from './kin.js';
 import {createConsole, DISPLAY, MODES, VIEWS} from './console.js';
+import {displayAt, DURATION, frameState, layoutLabels, makeCursor, modeAt, ss, tourBezel, VIEW_FN, viewAt} from './film.js';
 import {createWatchStage} from './stage.js';
 
 const W = 1600;
@@ -11,78 +12,7 @@ const H = 900;
 const IDLE = 25;
 const D2R = Math.PI / 180;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const smoother = (x) => {
-  const u = clamp(x, 0, 1);
-  return u * u * u * (u * (u * 6 - 15) + 10);
-};
-const ss = (a, b, t) => smoother((t - a) / (b - a));
 const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
-
-// ------------------------------------------------------------ the tour
-export const SCRIPT = [
-  {t: 0, mode: 'bezel'},
-  {t: 0.01, view: 'hero'},
-  {t: 1.4, display: 'labels'},
-  {t: 2.6, turn: 1},
-  {t: 3.3, turn: 1},
-  {t: 4.0, turn: 1},
-  {t: 5.4, view: 'bezelv'},
-  {t: 6.4, display: 'xray'},
-  {t: 7.6, turn: -1},
-  {t: 8.3, turn: -1},
-  {t: 9.0, turn: -1},
-  {t: 10.6, display: 'xray'},
-  {t: 11.2, view: 'face'},
-  {t: 12.2, turn: 1},
-  {t: 12.9, turn: 1},
-  {t: 14.6, mode: 'heart'},
-  {t: 15.3, view: 'side'},
-  {t: 19.0, display: 'section'},
-  {t: 23.0, display: 'section'},
-  {t: 23.6, view: 'under'},
-  {t: 26.4, view: 'hero'},
-  {t: 27.0, display: 'exploded'},
-  {t: 31.5, display: 'exploded'},
-  {t: 32.2, mode: 'charge'},
-  {t: 32.8, view: 'side'},
-  {t: 33.6, display: 'section'},
-  {t: 34.4, display: 'orbit'},
-  {t: 39.3, display: 'section'},
-  {t: 39.7, display: 'orbit'},
-  {t: 40.2, display: 'labels'},
-];
-export const DURATION = 41.5;
-
-export const VIEW_FN = {
-  hero: {tx: 0, ty: -0.7, tz: 0, az: 32, el: 24, d: 21},
-  face: {tx: 0, ty: 0.9, tz: 0.35, az: 0, el: 84, d: 19},
-  bezelv: {tx: 0.3, ty: 0.8, tz: 1.5, az: 20, el: 30, d: 11},
-  under: {tx: 0, ty: -0.6, tz: 0, az: 38, el: -26, d: 15},
-  side: {tx: 0, ty: -0.9, tz: 0, az: 88, el: 8, d: 17},
-};
-
-const modeAt = (t) => SCRIPT.filter((e) => e.mode && e.t <= t).pop();
-const viewAt = (t) => SCRIPT.filter((e) => e.view && e.t <= t).pop();
-const displayAt = (t) => {
-  const out = Object.fromEntries(DISPLAY.map((k) => [k, {on: 0, t: -9}]));
-  for (const e of SCRIPT) if (e.display && e.t <= t) out[e.display] = {on: out[e.display].on ? 0 : 1, t: e.t};
-  return out;
-};
-const tourBezel = (t) => SCRIPT.reduce((a, e) => (e.turn && e.t <= t + 1 ? a + e.turn * STEP * ss(e.t, e.t + 0.32, t) : a), 0);
-
-const CALLS = [
-  {k: 'bezel', name: 'BEZEL XOAY', sub: '24 nấc · 15° mỗi nấc', modes: ['bezel'], layer: true},
-  {k: 'magnet', name: 'NAM CHÂM N/S', sub: '24 viên · chu kỳ 30°', modes: ['bezel']},
-  {k: 'hall', name: 'CẢM BIẾN HALL A/B', sub: 'lệch nhau 7.5°', modes: ['bezel']},
-  {k: 'keys', name: 'PHÍM HOME / BACK', sub: 'nút bấm vật lý', modes: ['bezel']},
-  {k: 'display', name: 'AMOLED 1.34"', sub: '438 × 438 · luôn bật', modes: [], layer: true},
-  {k: 'glass', name: 'KÍNH SAPPHIRE', sub: 'thấp hơn mép bezel', modes: [], layer: true},
-  {k: 'soc', name: 'EXYNOS W1000', sub: '5 nhân · 3 nm · 2 GB', modes: [], layer: true},
-  {k: 'sensor', name: 'BIOACTIVE', sub: 'PPG · ECG · BIA · nhiệt độ', modes: ['heart'], layer: true},
-  {k: 'artery', name: 'ĐỘNG MẠCH', sub: 'phồng lên mỗi nhịp tim', modes: ['heart']},
-  {k: 'coil', name: 'CUỘN SẠC', sub: 'cảm ứng từ · ~2.5 W', modes: ['charge'], layer: true},
-  {k: 'battery', name: 'PIN 445 mAh', sub: 'Li-ion', modes: ['charge'], layer: true},
-];
 
 const CSS = `
 html,body{background:#e8ebee;overflow:hidden}
@@ -260,23 +190,7 @@ export function runLive() {
     {passive: false},
   );
 
-  // the tour's cursor: glides to the button of the next beat, presses on it
-  const beatKey = (e) => (e.mode ? e.mode : e.view ? e.view : e.display ? e.display : e.turn > 0 ? 'right' : 'left');
-  const tourCursor = (c) => {
-    const ev = SCRIPT.filter((e) => e.t > 0.1);
-    const ni = ev.findIndex((e) => e.t > c);
-    const next = ev[ni < 0 ? ev.length - 1 : ni];
-    const prev = ni > 0 ? ev[ni - 1] : null;
-    const p0 = prev ? ui.spots[beatKey(prev)] : [806, 620];
-    const p1 = ui.spots[beatKey(next)];
-    const t0 = prev ? prev.t + 0.25 : 0;
-    const k = ss(Math.max(t0, next.t - 1.1), next.t - 0.12, c);
-    const x = p0[0] + (p1[0] - p0[0]) * k;
-    const y = p0[1] + (p1[1] - p0[1]) * k;
-    const since = prev ? c - prev.t : 9;
-    const rk = Math.max(0, 1 - since / 0.55);
-    return {x, y, press: since < 0.14, ring: rk, ringX: p0[0], ringY: p0[1]};
-  };
+  const tourCursor = makeCursor(ui);
 
   // ------------------------------------------------------------ the frame
   startTour();
@@ -301,7 +215,6 @@ export function runLive() {
 
     let tgt;
     let cursor;
-    let chargeMin;
     let dir = 0;
     if (AP.on) {
       const c = (T - AP.t0) % DURATION;
@@ -343,69 +256,15 @@ export function runLive() {
       hist.push(bezel);
       hist.shift();
     }
-    const heart = mode === 'heart' ? ss(modeT, modeT + 0.6, T) : 0;
-    const charge = mode === 'charge' ? ss(modeT, modeT + 0.6, T) : 0;
-    chargeMin = mode === 'charge' ? T - modeT : 0;
-    const soc = socAt(chargeMin);
-    const p = ppg(T);
-    // red and IR take turns with green (SpO2 sampling), half the time
-    const spo2 = Math.floor(T * 1.5) % 2 ? 1 : 0.15;
-    const detent = Math.round(bezel / STEP);
-    const ha = Math.abs(Math.cos(((bezel / 30) * 2 * Math.PI)));
-    const ws = {
-      t: T,
-      bezel,
-      detent,
-      explode,
-      xray: eased('xray'),
-      section: eased('section'),
-      strap: 1 - charge,
-      heart,
-      charge,
-      blood: p.blood,
-      spo2,
-      soc,
-      bpm: bpmAt(T),
-      mode,
-      hallGlow: mode === 'bezel' ? 0.3 + 1.2 * ha : 0,
-    };
+    const dispW = {explode, xray: eased('xray'), section: eased('section'), labels: eased('labels', 0.5)};
+    const {ws, extra} = frameState({T, mode, modeT, bezel, dir, hist, disp: dispW});
     st.frame(ws, {...cam, az: cam.az * D2R, el: cam.el * D2R});
-
-    // labels: projected anchors, pushed apart down each side
-    const lab = eased('labels', 0.5);
-    const calls = [];
-    for (const c of CALLS) {
-      const want = (c.modes.includes(mode) && (explode < 0.5 || c.layer)) || (c.layer && explode > 0.5);
-      if (!want || lab < 0.02) continue;
-      const at = st.project(st.watch.anchors[c.k]());
-      if (!at) continue;
-      const w = Math.max(c.name.length * 7.4 + 14, c.sub.length * 5.6);
-      const right = at[0] > 806;
-      calls.push({...c, at, w, right, y: at[1] - 30, o: lab});
-    }
-    for (const side of [true, false]) {
-      const g = calls.filter((c) => c.right === side).sort((a, b) => a.y - b.y);
-      for (let i = 0; i < g.length; i++) {
-        g[i].y = clamp(g[i].y, 130, 700);
-        if (i && g[i].y < g[i - 1].y + 36) g[i].y = g[i - 1].y + 36;
-      }
-    }
-    for (const c of calls) {
-      const lx = c.right ? clamp(c.at[0] + 80, 340, 1290 - c.w) : clamp(c.at[0] - 80 - c.w, 340, 1290 - c.w);
-      c.label = [lx, c.y];
-    }
-
-    const ppgHist = [];
-    for (let i = 0; i <= 120; i++) ppgHist.push(pulse(beatPhase(T - 3 + (i / 120) * 3)));
     ui.update({
       ...ws,
-      dir,
+      ...extra,
       view,
       display: Object.fromEntries(DISPLAY.map((x) => [x, disp[x].on])),
-      hist,
-      ppgHist,
-      chargeMin,
-      callouts: calls,
+      callouts: layoutLabels(st, mode, explode, dispW.labels),
       cursor,
     });
     if (tourChip.classList.contains('on') !== AP.on || !tourChip.firstChild) {

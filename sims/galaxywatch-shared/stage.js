@@ -1,6 +1,7 @@
 // The watch's stage: a pale cool studio, a soft key light with shadows on a catcher under the straps, a PMREM room
 // for the steel to reflect. frame(state, cam) poses the watch, redraws its screen and draws one frame.
 import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {drawScreen} from './screen.js';
 import {buildWatch} from './watch.js';
 
@@ -20,25 +21,20 @@ export function createWatchStage({canvas}) {
   const camera = new THREE.PerspectiveCamera(26, 16 / 9, 0.1, 200);
 
   {
-    const env = new THREE.Scene();
-    env.background = new THREE.Color('#d9dee4');
-    const box = (w, h, pos, k) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color: new THREE.Color(0.97, 0.98, 1).multiplyScalar(k), side: THREE.DoubleSide}));
+    // a lit studio room for the steel to reflect: softboxes overhead and at the sides, a darker floor
+    const room = new RoomEnvironment();
+    const strip = (w, h, pos, k) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color: new THREE.Color(1, 1, 1).multiplyScalar(k), side: THREE.DoubleSide}));
       m.position.copy(pos);
       m.lookAt(0, 0, 0);
-      env.add(m);
+      room.add(m);
     };
-    box(12, 12, new V3(0, 14, 2), 2.6);
-    box(3, 14, new V3(-12, 4, 6), 3.2);
-    box(3, 14, new V3(12, 4, -4), 2.0);
-    box(18, 2, new V3(0, 2, 14), 1.4);
-    const g = new THREE.Mesh(new THREE.CircleGeometry(40, 32), new THREE.MeshBasicMaterial({color: '#9aa4ae', side: THREE.DoubleSide}));
-    g.rotation.x = -Math.PI / 2;
-    g.position.y = -3;
-    env.add(g);
+    strip(1.2, 9, new V3(-6, 2, 3), 9);
+    strip(1.2, 9, new V3(6, 3, -2), 6);
+    strip(8, 0.8, new V3(0, 7, 4), 7);
     const pm = new THREE.PMREMGenerator(renderer);
-    scene.environment = pm.fromScene(env, 0.03).texture;
-    scene.environmentIntensity = 0.9;
+    scene.environment = pm.fromScene(room, 0.02).texture;
+    scene.environmentIntensity = 0.85;
     pm.dispose();
   }
   const sun = new THREE.DirectionalLight('#ffffff', 2.4);
